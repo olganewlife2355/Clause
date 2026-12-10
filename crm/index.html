@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B2B CRM · Career Producer by Oli</title>
+<style>
+:root{--bg:#0f1115;--card:#181b22;--line:#2a2e38;--tx:#eceae4;--mu:#9aa1ae;--ac:#ff5a3c;--a:#3ecf8e;--b:#f2c94c;--c:#8a919e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,Inter,sans-serif}
+header{padding:20px 24px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+h1{font-size:18px;margin:0 16px 0 0}select,input,button{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit}
+button.on{border-color:var(--ac);color:var(--ac)}
+.stats{display:flex;gap:10px;padding:14px 24px;flex-wrap:wrap}.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px}.stat b{font-size:18px;display:block}
+.board{display:flex;gap:12px;padding:12px 24px;overflow-x:auto;align-items:flex-start}
+.col{min-width:260px;max-width:260px;background:#13161c;border:1px solid var(--line);border-radius:12px;padding:10px}
+.col h3{font-size:13px;margin:2px 4px 10px;color:var(--mu);text-transform:uppercase;letter-spacing:.05em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer}
+.card:hover{border-color:var(--ac)}.card .t{font-weight:600}.card .m{color:var(--mu);font-size:12px;margin-top:4px}
+.p{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;margin-right:6px;color:#111}
+.pA{background:var(--a)}.pB{background:var(--b)}.pC{background:var(--c)}.p—{background:#555;color:#ddd}
+table{width:calc(100% - 48px);margin:12px 24px;border-collapse:collapse}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{color:var(--mu);font-weight:500}
+a{color:var(--ac)}dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:12px;max-width:640px}dialog dt{color:var(--mu);font-size:12px;margin-top:8px}dialog dd{margin:0}
+</style>
+</head>
+<body>
+<header>
+<h1>B2B CRM</h1>
+<input id="q" placeholder="Поиск">
+<select id="fType"><option value="">Все типы</option></select>
+<select id="fPrio"><option value="">Все приоритеты</option></select>
+<select id="fSvc"><option value="">Все сервисы</option></select>
+<button id="vBoard" class="on">Канбан</button><button id="vTable">Таблица</button>
+</header>
+<div class="stats" id="stats"></div>
+<div id="view"></div>
+<dialog id="dlg"><dl id="dl"></dl><form method="dialog"><button>Закрыть</button></form></dialog>
+<script>
+const STATUSES=["Новый","Исследование","КП отправлено","Ответ","Встреча","Предложение","Клиент: в работе","Клиент: прошлый","Выигран","Проигран","Стоп"];
+let rows=[],svc={},mode="board";
+function parseCSV(t){const r=[];let row=[],f="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){row.push(f);f=""}else if(c=='\n'){row.push(f);r.push(row);row=[];f=""}else if(c!='\r')f+=c}if(f||row.length){row.push(f);r.push(row)}const h=r.shift();return r.filter(x=>x.length>1).map(x=>Object.fromEntries(h.map((k,i)=>[k,x[i]||""])))}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function fill(id,vals){const s=document.getElementById(id);[...new Set(vals)].filter(Boolean).sort().forEach(v=>s.add(new Option(svc[v]?v+" · "+svc[v]:v,v)))}
+function filtered(){const q=document.getElementById("q").value.toLowerCase(),t=fType.value,p=fPrio.value,s=fSvc.value;
+return rows.filter(r=>(!t||r["Тип"]==t)&&(!p||r["Приоритет"]==p)&&(!s||r["Сервис (основной)"]==s||r["Сервис (доп.)"]==s)&&(!q||Object.values(r).join(" ").toLowerCase().includes(q)))}
+function render(){const d=filtered();
+const st=document.getElementById("stats");const by=k=>d.reduce((a,r)=>(a[r[k]]=(a[r[k]]||0)+1,a),{});
+const t=by("Тип"),p=by("Приоритет");st.innerHTML=`<div class=stat><b>${d.length}</b>всего</div>`+Object.entries(t).map(([k,v])=>`<div class=stat><b>${v}</b>${esc(k)}</div>`).join("")+["A","B","C"].map(k=>`<div class=stat><b>${p[k]||0}</b>приоритет ${k}</div>`).join("");
+const v=document.getElementById("view");
+if(mode=="board"){const cols=STATUSES.concat([...new Set(d.map(r=>r["Статус"]))].filter(s=>!STATUSES.includes(s)));
+v.innerHTML='<div class=board>'+cols.map(s=>{const c=d.filter(r=>r["Статус"]==s);if(!c.length&&!["Новый","КП отправлено","Встреча","Выигран"].includes(s))return"";
+return `<div class=col><h3>${esc(s)} · ${c.length}</h3>`+c.map(r=>`<div class=card data-id="${r.id}"><div class=t><span class="p p${esc(r["Приоритет"])}">${esc(r["Приоритет"])}</span>${esc(r["Компания"])}</div><div class=m>${esc(r["Сегмент"])}</div><div class=m>${esc(r["Сервис (основной)"])}${r["Следующий шаг"]?" · "+esc(r["Следующий шаг"]):""}</div></div>`).join("")+"</div>"}).join("")+"</div>"}
+else{const k=["Компания","Тип","Приоритет","Сегмент","Сервис (основной)","Статус","ЛПР (роль)","Следующий шаг","Дата след. шага"];
+v.innerHTML="<table><tr>"+k.map(x=>`<th>${x}</th>`).join("")+"</tr>"+d.map(r=>`<tr class=card data-id="${r.id}" style="display:table-row">`+k.map(x=>`<td>${x=="Приоритет"?`<span class="p p${esc(r[x])}">${esc(r[x])}</span>`:esc(r[x])}</td>`).join("")+"</tr>").join("")+"</table>"}
+v.querySelectorAll("[data-id]").forEach(e=>e.onclick=()=>show(e.dataset.id))}
+function show(id){const r=rows.find(x=>x.id==id);document.getElementById("dl").innerHTML=Object.entries(r).filter(([k,v])=>v).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${/^https?:/.test(v)?`<a href="${esc(v)}" target=_blank rel=noopener>${esc(v)}</a>`:esc(v)}</dd>`).join("");dlg.showModal()}
+Promise.all(["data/companies.csv","data/services.csv"].map(u=>fetch(u).then(r=>r.text()))).then(([c,s])=>{
+rows=parseCSV(c);parseCSV(s).forEach(x=>svc[x.id]=x["Сервис"]);
+fill("fType",rows.map(r=>r["Тип"]));fill("fPrio",rows.map(r=>r["Приоритет"]));fill("fSvc",rows.flatMap(r=>[r["Сервис (основной)"],r["Сервис (доп.)"]]).filter(x=>/^S\d/.test(x)));
+["q","fType","fPrio","fSvc"].forEach(i=>document.getElementById(i).oninput=render);
+vBoard.onclick=()=>{mode="board";vBoard.className="on";vTable.className="";render()};vTable.onclick=()=>{mode="table";vTable.className="on";vBoard.className="";render()};render()}).catch(()=>{document.getElementById("view").innerHTML='<p style="padding:24px">Не удалось загрузить CSV. Откройте через GitHub Pages или локальный сервер.</p>'});
+</script>
+</body>
+</html>
